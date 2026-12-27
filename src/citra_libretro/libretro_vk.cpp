@@ -915,7 +915,17 @@ void MasterSemaphoreLibRetro::SubmitWork(vk::CommandBuffer cmdbuf, vk::Semaphore
         return;
     }
 
-    cmdbuf.end();
+    // On allocation failure drop the commands, but still signal the fence to release waiters.
+    bool recorded = true;
+    try {
+        cmdbuf.end();
+    } catch (const vk::OutOfHostMemoryError& err) {
+        LOG_CRITICAL(Render_Vulkan, "Dropping command buffer: {}", err.what());
+        recorded = false;
+    } catch (const vk::OutOfDeviceMemoryError& err) {
+        LOG_CRITICAL(Render_Vulkan, "Dropping command buffer: {}", err.what());
+        recorded = false;
+    }
 
     // Get a fence from the pool
     const vk::Fence fence = GetFreeFence();
@@ -925,8 +935,8 @@ void MasterSemaphoreLibRetro::SubmitWork(vk::CommandBuffer cmdbuf, vk::Semaphore
         .waitSemaphoreCount = 0,
         .pWaitSemaphores = nullptr,
         .pWaitDstStageMask = nullptr,
-        .commandBufferCount = 1u,
-        .pCommandBuffers = &cmdbuf,
+        .commandBufferCount = recorded ? 1u : 0u,
+        .pCommandBuffers = recorded ? &cmdbuf : nullptr,
         .signalSemaphoreCount = 0,
         .pSignalSemaphores = nullptr,
     };
