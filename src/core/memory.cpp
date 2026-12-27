@@ -4,7 +4,10 @@
 
 #include <array>
 #include <csignal>
+#include <cstdlib>
 #include <cstring>
+#include <memory>
+#include <new>
 #include <boost/serialization/array.hpp>
 #include <boost/serialization/binary_object.hpp>
 #include "audio_core/dsp_interface.h"
@@ -98,13 +101,29 @@ private:
     }
 };
 
+struct FreeDeleter {
+    void operator()(u8* ptr) const noexcept {
+        std::free(ptr);
+    }
+};
+using LazyBuffer = std::unique_ptr<u8[], FreeDeleter>;
+
+/// Allocates zeroed memory. Most systems only commit the pages of a large calloc once touched.
+static LazyBuffer AllocateLazy(std::size_t size) {
+    LazyBuffer buffer{static_cast<u8*>(std::calloc(size, sizeof(u8)))};
+    if (!buffer) {
+        throw std::bad_alloc();
+    }
+    return buffer;
+}
+
 class MemorySystem::Impl {
 public:
     // Visual Studio would try to allocate these on compile time
     // if they are std::array which would exceed the memory limit.
-    std::unique_ptr<u8[]> fcram = std::make_unique<u8[]>(Memory::FCRAM_N3DS_SIZE);
+    LazyBuffer fcram = AllocateLazy(Memory::FCRAM_N3DS_SIZE);
     std::unique_ptr<u8[]> vram = std::make_unique<u8[]>(Memory::VRAM_SIZE);
-    std::unique_ptr<u8[]> n3ds_extra_ram = std::make_unique<u8[]>(Memory::N3DS_EXTRA_RAM_SIZE);
+    LazyBuffer n3ds_extra_ram = AllocateLazy(Memory::N3DS_EXTRA_RAM_SIZE);
     std::unique_ptr<u8[]> dsp_ram = std::make_unique<u8[]>(Memory::DSP_RAM_SIZE);
 
     Core::System& system;
