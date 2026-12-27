@@ -94,6 +94,20 @@ Result ArchiveFactory_SystemSaveData::Format(const Path& path,
                            directory_buckets, file_buckets, format_info.duplicate_data);
 }
 
+std::unique_ptr<ArchiveBackend> ArchiveFactory_SystemSaveData::FormatAndOpen(const Path& path) {
+    const Result format_result = Format(path, ArchiveFormatInfo(), 0, 0, 0);
+    auto archive_result = Open(path, 0);
+    if (archive_result.Succeeded()) {
+        return std::move(archive_result).Unwrap();
+    }
+
+    const std::string fullpath = GetSystemSaveDataPath(base_path, path);
+    LOG_CRITICAL(Service_FS,
+                 "Could not create system save data at \"{}\" (format {:08X}, open {:08X})",
+                 fullpath, format_result.raw, archive_result.Code().raw);
+    return std::make_unique<SaveDataArchive>(fullpath);
+}
+
 ResultVal<ArchiveFormatInfo> ArchiveFactory_SystemSaveData::GetFormatInfo(const Path& path,
                                                                           u64 program_id) const {
     // TODO(Subv): Implement

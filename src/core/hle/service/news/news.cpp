@@ -152,9 +152,7 @@ void Module::Interface::ResetNotifications(Kernel::HLERequestContext& ctx) {
     FileSys::Path archive_path(news_system_savedata_id);
 
     // Format the SystemSaveData archive 0x00010035
-    systemsavedata_factory.Format(archive_path, FileSys::ArchiveFormatInfo(), 0, 0, 0);
-
-    news->news_system_save_data_archive = systemsavedata_factory.Open(archive_path, 0).Unwrap();
+    news->news_system_save_data_archive = systemsavedata_factory.FormatAndOpen(archive_path);
 
     // NOTE: The original sysmodule doesn't clear the News DB in memory
 
@@ -655,11 +653,8 @@ Result Module::LoadNewsDBSavedata() {
 
     // If the archive didn't exist, create the files inside
     if (archive_result.Code() == FileSys::ResultNotFound) {
-        // Format the archive to create the directories
-        systemsavedata_factory.Format(archive_path, FileSys::ArchiveFormatInfo(), 0, 0, 0);
-
-        // Open it again to get a valid archive now that the folder exists
-        news_system_save_data_archive = systemsavedata_factory.Open(archive_path, 0).Unwrap();
+        // Format the archive to create the directories, and open it now that they exist
+        news_system_save_data_archive = systemsavedata_factory.FormatAndOpen(archive_path);
     } else {
         ASSERT_MSG(archive_result.Succeeded(), "Could not open the NEWS SystemSaveData archive!");
 
@@ -720,7 +715,11 @@ Result Module::SaveFileToSavedata(std::string filename, std::span<const u8> buff
     FileSys::Path path(filename);
 
     auto result = news_system_save_data_archive->OpenFile(path, mode);
-    ASSERT_MSG(result.Succeeded(), "could not open file");
+    if (result.Failed()) {
+        LOG_ERROR(Service_NEWS, "Could not open {} for writing ({:08X})", filename,
+                  result.Code().raw);
+        return result.Code();
+    }
 
     auto file = std::move(result).Unwrap();
     file->Write(0, buffer.size(), true, false, buffer.data());

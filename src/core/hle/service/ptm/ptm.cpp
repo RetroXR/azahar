@@ -218,7 +218,13 @@ static void WriteGameCoinData(GameCoin gamecoin_data) {
         extdata_archive_factory.FormatAsExtData(archive_path, FileSys::ArchiveFormatInfo(), 0, 0, 0,
                                                 std::nullopt);
         // Open it again to get a valid archive now that the folder exists
-        archive = extdata_archive_factory.Open(archive_path, 0).Unwrap();
+        auto new_archive_result = extdata_archive_factory.Open(archive_path, 0);
+        if (new_archive_result.Failed()) {
+            LOG_ERROR(Service_PTM, "Could not create the PTM SharedExtSaveData archive ({:08X})",
+                      new_archive_result.Code().raw);
+            return;
+        }
+        archive = std::move(new_archive_result).Unwrap();
         // Create the game coin file
         archive->CreateFile(gamecoin_path, sizeof(GameCoin));
     } else {

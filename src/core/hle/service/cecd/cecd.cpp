@@ -1409,11 +1409,8 @@ Module::Module(Core::System& system) : system(system) {
         ASSERT_MSG(archive_result.Succeeded(), "Could not open the CECD SystemSaveData archive!");
         cecd_system_save_data_archive = std::move(archive_result).Unwrap();
     } else {
-        // Format the archive to create the directories
-        systemsavedata_factory.Format(archive_path, FileSys::ArchiveFormatInfo(), 0, 0, 0);
-
-        // Open it again to get a valid archive now that the folder exists
-        cecd_system_save_data_archive = systemsavedata_factory.Open(archive_path, 0).Unwrap();
+        // Format the archive to create the directories, and open it now that they exist
+        cecd_system_save_data_archive = systemsavedata_factory.FormatAndOpen(archive_path);
 
         /// Now that the archive is formatted, we need to create the root CEC directory,
         /// eventlog.dat, and CEC/MBoxList____
@@ -1433,6 +1430,12 @@ Module::Module(Core::System& system) : system(system) {
         FileSys::Path eventlog_path("/eventlog.dat");
 
         auto eventlog_result = cecd_system_save_data_archive->OpenFile(eventlog_path, mode);
+
+        if (eventlog_result.Failed()) {
+            LOG_CRITICAL(Service_CECD, "Could not create eventlog.dat ({:08X})",
+                         eventlog_result.Code().raw);
+            return;
+        }
 
         constexpr u32 eventlog_size = 0x30d54;
         auto eventlog = std::move(eventlog_result).Unwrap();
@@ -1454,6 +1457,12 @@ Module::Module(Core::System& system) : system(system) {
             GetCecDataPathTypeAsString(CecDataPathType::MboxList, 0).data());
 
         auto mboxlist_result = cecd_system_save_data_archive->OpenFile(mboxlist_path, mode);
+
+        if (mboxlist_result.Failed()) {
+            LOG_CRITICAL(Service_CECD, "Could not create MBoxList____ ({:08X})",
+                         mboxlist_result.Code().raw);
+            return;
+        }
 
         constexpr u32 mboxlist_size = 0x18c;
         auto mboxlist = std::move(mboxlist_result).Unwrap();

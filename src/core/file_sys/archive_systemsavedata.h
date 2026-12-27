@@ -27,6 +27,9 @@ public:
                   u32 directory_buckets, u32 file_buckets) override;
     ResultVal<ArchiveFormatInfo> GetFormatInfo(const Path& path, u64 program_id) const override;
 
+    /// Formats and opens an archive. On failure, returns one whose operations fail.
+    std::unique_ptr<ArchiveBackend> FormatAndOpen(const Path& path);
+
     Result FormatAsSysData(u32 high, u32 low, u32 total_size, u32 block_size,
                            u32 number_directories, u32 number_files, u32 number_directory_buckets,
                            u32 number_file_buckets, u8 duplicate_data);
