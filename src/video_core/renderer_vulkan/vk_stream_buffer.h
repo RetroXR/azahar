@@ -40,6 +40,11 @@ public:
     /// Ensures that "size" bytes of memory are available to the GPU, potentially recording a copy.
     void Commit(u32 size);
 
+    /// Returns the allocated size, the largest Map accepts.
+    u64 Size() const noexcept {
+        return stream_buffer_size;
+    }
+
     vk::Buffer Handle() const noexcept {
         return buffer;
     }

@@ -178,7 +178,12 @@ vk::ImageSubresourceRange MakeSubresourceRange(vk::ImageAspectFlags aspect, u32 
     };
 }
 
+#ifdef ANDROID
+// Mobile devices share memory between the CPU and GPU.
+constexpr u64 UPLOAD_BUFFER_SIZE = 128_MiB;
+#else
 constexpr u64 UPLOAD_BUFFER_SIZE = 512_MiB;
+#endif
 constexpr u64 DOWNLOAD_BUFFER_SIZE = 16_MiB;
 
 } // Anonymous namespace
@@ -1036,6 +1041,13 @@ void Surface::UploadCustom(const VideoCore::Material* material, u32 level) {
 
     const auto upload = [&](Type type, VideoCore::CustomTexture* texture) {
         const u32 custom_size = static_cast<u32>(texture->data.size());
+        if (custom_size > runtime.upload_buffer.Size()) {
+            LOG_ERROR(Render_Vulkan,
+                      "Skipping {}x{} custom texture, its {} bytes exceed the upload buffer", width,
+                      height, custom_size);
+            return;
+        }
+
         const RecordParams params = {
             .aspect = vk::ImageAspectFlagBits::eColor,
             .pipeline_flags = PipelineStageFlags(),
